@@ -138,7 +138,13 @@ func (s *server) Shutdown() error {
 		close(s.stopCh)
 	})
 
-	_ = k8sops.RemoveExtendedResources()
+	// NOTE: Removing the extended resource on shutdown races with rolling
+	// restarts: a new CAA pod calls AdvertiseExtendedResources() at startup,
+	// then the old pod's shutdown removes it, leaving the node without the
+	// kata.peerpods.io/vm resource and blocking all peer pod scheduling.
+	// Skip the remove; on actual node deletion, the node's capacity
+	// disappears with the node anyway.
+	// _ = k8sops.RemoveExtendedResources()
 
 	return s.cloudService.Teardown()
 }
